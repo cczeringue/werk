@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+/* Glanceable minimal: the only colors in the app. */
+@theme {
+  --color-paper: #ffffff;
+  --color-ink: #111111;
+  --color-quiet: #6b6b6b;
+  --color-hairline: #e5e5e5;
+  --color-accent: #2456e6;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
