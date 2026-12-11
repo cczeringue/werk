@@ -47,8 +47,7 @@ function Run({ list, onBank, onRestart }: Props & { onRestart: () => void }) {
   const banked = useRef<Record<string, number>>({})
   const startedAt = useRef<number | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
-  const swipe = useRef<{ x: number; y: number; id: number } | null>(null)
-  const wheel = useRef({ sum: 0, locked: false, timer: 0 })
+  const drag = useRef<{ x: number; y: number; id: number } | null>(null)
 
   const joke = jokes[Math.min(index, jokes.length - 1)]
   const isLast = index >= jokes.length - 1
@@ -67,7 +66,8 @@ function Run({ list, onBank, onRestart }: Props & { onRestart: () => void }) {
 
   const bank = (id: string) => {
     const ms = times.current[id] ?? 0
-    if (ms > 0 && banked.current[id] !== ms) {
+    // Under a second is a swipe past, not a run: it must not replace a saved time.
+    if (ms >= 1000 && banked.current[id] !== ms) {
       banked.current[id] = ms
       onBank(id, ms)
     }
@@ -84,11 +84,25 @@ function Run({ list, onBank, onRestart }: Props & { onRestart: () => void }) {
     setRunning(true)
   }
 
-  const goTo = (next: number) => {
-    if (finished || sheet || next < 0 || next >= jokes.length) return
+  /** The carousel landed on another bit: save the time for the one we left. */
+  const arrive = (next: number) => {
+    if (next === index || next < 0 || next >= jokes.length) return
     settle()
     bank(joke.id)
     setIndex(next)
+  }
+
+  /** Slide the carousel to a bit. The scroll handler does the bookkeeping. */
+  const goTo = (next: number) => {
+    const el = scroller.current
+    if (finished || sheet || !el || next < 0 || next >= jokes.length) return
+    el.scrollTo({ left: next * el.clientWidth, behavior: 'smooth' })
+  }
+
+  const onScroll = () => {
+    const el = scroller.current
+    if (!el || el.clientWidth === 0) return
+    arrive(Math.round(el.scrollLeft / el.clientWidth))
   }
 
   const finish = () => {
@@ -99,7 +113,8 @@ function Run({ list, onBank, onRestart }: Props & { onRestart: () => void }) {
 
   const leave = (to: string) => {
     settle()
-    const unsaved = joke && (times.current[joke.id] ?? 0) !== (banked.current[joke.id] ?? 0)
+    const here = joke ? (times.current[joke.id] ?? 0) : 0
+    const unsaved = joke && here >= 1000 && here !== (banked.current[joke.id] ?? 0)
     if (finished || !unsaved) return go(to)
     const resume = running
     pause()
@@ -128,10 +143,6 @@ function Run({ list, onBank, onRestart }: Props & { onRestart: () => void }) {
       window.removeEventListener('pagehide', onPageHide)
     }
   }, [])
-
-  useEffect(() => {
-    scroller.current?.scrollTo(0, 0)
-  }, [index])
 
   // Arrow keys move between bits, space plays and pauses.
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {})
@@ -188,7 +199,7 @@ function Run({ list, onBank, onRestart }: Props & { onRestart: () => void }) {
           </p>
         </div>
         <div className="-mx-5 flex flex-col gap-3 border-t border-hairline px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
-          <button onClick={() => go(`/list/${list.id}`)} className={primaryButton}>
+          <button onClick={() => go('/')} className={primaryButton}>
             Done
           </button>
           <button onClick={onRestart} className={plainButton}>
@@ -199,33 +210,18 @@ function Run({ list, onBank, onRestart }: Props & { onRestart: () => void }) {
     )
   }
 
+  // Touch and trackpad swipes are the carousel's own scrolling. A mouse gets click-and-drag.
   const onPointerDown = (e: React.PointerEvent) => {
-    swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
+    if (e.pointerType === 'mouse') drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
   }
   const onPointerUp = (e: React.PointerEvent) => {
-    const start = swipe.current
-    swipe.current = null
+    const start = drag.current
+    drag.current = null
     if (!start || start.id !== e.pointerId) return
     const dx = e.clientX - start.x
     const dy = e.clientY - start.y
     if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.5) return
     goTo(dx < 0 ? index + 1 : index - 1)
-  }
-  // Trackpad: a two-finger sideways swipe moves one bit, however long the glide.
-  const onWheel = (e: React.WheelEvent) => {
-    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return
-    const w = wheel.current
-    clearTimeout(w.timer)
-    w.timer = window.setTimeout(() => {
-      w.sum = 0
-      w.locked = false
-    }, 180)
-    if (w.locked) return
-    w.sum += e.deltaX
-    if (Math.abs(w.sum) > 90) {
-      w.locked = true
-      goTo(w.sum > 0 ? index + 1 : index - 1)
-    }
   }
 
   const bankedCount = Object.keys(banked.current).length
@@ -254,19 +250,30 @@ function Run({ list, onBank, onRestart }: Props & { onRestart: () => void }) {
       </TopBar>
 
       <div
-        className="flex min-h-0 flex-1 touch-pan-y flex-col select-none"
+        ref={scroller}
+        role="group"
+        aria-label={`${list.name}, bit ${index + 1} of ${jokes.length}`}
+        onScroll={onScroll}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
-        onPointerCancel={() => (swipe.current = null)}
-        onWheel={onWheel}
+        onPointerCancel={() => (drag.current = null)}
+        className="carousel -mx-5 flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain select-none"
       >
-        <p className="pb-1 text-[13px] font-semibold text-quiet tabular-nums">
-          {index + 1} of {jokes.length}
-        </p>
-        <h1 className="pb-4 text-[28px] leading-tight font-semibold break-words">{joke.title}</h1>
-        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6">
-          <Beats beats={joke.beats} />
-        </div>
+        {jokes.map((j, i) => (
+          <section
+            key={j.id}
+            aria-hidden={i !== index}
+            className="flex h-full w-full min-w-0 shrink-0 snap-start snap-always flex-col px-5"
+          >
+            <p className="pb-1 text-[13px] font-semibold text-quiet tabular-nums">
+              {i + 1} of {jokes.length}
+            </p>
+            <h1 className="pb-4 text-[28px] leading-tight font-semibold break-words">{j.title}</h1>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain pb-6">
+              <Beats beats={j.beats} />
+            </div>
+          </section>
+        ))}
       </div>
 
       <div className="-mx-5 flex items-center justify-between border-t border-hairline px-5 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]">
@@ -314,7 +321,7 @@ function Run({ list, onBank, onRestart }: Props & { onRestart: () => void }) {
               }}
               className={plainButton}
             >
-              Set list
+              Edit set list
             </button>
             <button onClick={() => setSheet(null)} className={primaryButton}>
               Close

@@ -34,3 +34,11 @@ button {
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }
+
+/* The bit carousel scrolls sideways without showing a scrollbar. */
+.carousel {
+  scrollbar-width: none;
+}
+.carousel::-webkit-scrollbar {
+  display: none;
+}

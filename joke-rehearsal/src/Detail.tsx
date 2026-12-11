@@ -188,6 +188,11 @@ export function Detail({
                 <span className="block w-full text-[19px] leading-snug break-words text-ink">
                   {joke.title}
                 </span>
+                {joke.beats.length > 0 && (
+                  <span className="block w-full truncate text-[15px] text-quiet">
+                    {joke.beats[0].text}
+                  </span>
+                )}
                 {joke.lastRunMs !== null && (
                   <span className="block text-[15px] text-quiet tabular-nums">
                     {formatTime(joke.lastRunMs)}

@@ -50,7 +50,7 @@ export function Home({
         {lists.map((list) => (
           <li key={list.id} className="border-b border-hairline">
             <button
-              onClick={() => go(`/list/${list.id}`)}
+              onClick={() => go(list.jokes.length > 0 ? `/list/${list.id}/rehearse` : `/list/${list.id}`)}
               className="flex min-h-16 w-full items-center justify-between gap-4 py-3 text-left"
             >
               <span className="min-w-0">
