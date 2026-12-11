@@ -123,7 +123,7 @@ function drawBit(list: SetList, joke: Joke, index: number): HTMLCanvasElement {
   return canvas
 }
 
-function slug(text: string) {
+export function slug(text: string) {
   return (
     text
       .toLowerCase()

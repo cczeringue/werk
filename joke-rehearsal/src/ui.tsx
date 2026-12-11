@@ -1,8 +1,24 @@
 import { useEffect } from 'react'
 import type { Beat } from './types'
 
+/** In-memory navigation: the app works the same on its own and inside a Claude artifact. */
+let currentPath = '/'
+const navListeners = new Set<() => void>()
+
 export function go(path: string) {
-  window.location.hash = path
+  currentPath = path
+  navListeners.forEach((listener) => listener())
+}
+
+export function getPath() {
+  return currentPath
+}
+
+export function onNavigate(listener: () => void) {
+  navListeners.add(listener)
+  return () => {
+    navListeners.delete(listener)
+  }
 }
 
 export function Screen({ children }: { children: React.ReactNode }) {

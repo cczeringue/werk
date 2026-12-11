@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import type { Joke, SetList } from './types'
 import { loadLists, saveLists } from './storage'
 import { newId } from './id'
-import { go } from './ui'
+import { getPath, go, onNavigate } from './ui'
+import { useSync } from './sync'
 import { Home } from './Home'
 import { Detail, ImportSet, JokeEditor } from './Detail'
 import { Rehearse } from './Rehearse'
@@ -15,7 +16,7 @@ type Route =
   | { screen: 'rehearse'; listId: string }
 
 function readRoute(): Route {
-  const [root, listId, sub, jokeId] = window.location.hash.replace(/^#\/?/, '').split('/')
+  const [root, listId, sub, jokeId] = getPath().replace(/^\//, '').split('/')
   if (root !== 'list' || !listId) return { screen: 'home' }
   if (sub === 'rehearse') return { screen: 'rehearse', listId }
   if (sub === 'import') return { screen: 'import', listId }
@@ -32,18 +33,19 @@ export default function App() {
       setRoute(readRoute())
       window.scrollTo(0, 0)
     }
-    window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
+    return onNavigate(onHash)
   }, [])
+
+  const sync = useSync(lists, setLists)
 
   useEffect(() => {
     saveLists(lists)
   }, [lists])
 
-  if (route.screen === 'home') return <Home lists={lists} onAdd={addList} />
+  if (route.screen === 'home') return <Home lists={lists} sync={sync} onAdd={addList} />
 
   const list = lists.find((l) => l.id === route.listId)
-  if (!list) return <Home lists={lists} onAdd={addList} />
+  if (!list) return <Home lists={lists} sync={sync} onAdd={addList} />
   const listId = list.id
 
   function addList(name: string) {

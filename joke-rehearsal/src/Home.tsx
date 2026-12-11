@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { SetList } from './types'
+import type { SyncStatus } from './sync'
 import {
   BottomBar,
   ChevronIcon,
@@ -12,7 +13,22 @@ import {
   textField,
 } from './ui'
 
-export function Home({ lists, onAdd }: { lists: SetList[]; onAdd: (name: string) => void }) {
+const SYNC_NOTE: Record<SyncStatus, string> = {
+  local: 'Saved on this device.',
+  connecting: '',
+  saved: 'Saved to your Claude account.',
+  unreachable: "Can't reach your saved lists right now. Showing this device's copy.",
+}
+
+export function Home({
+  lists,
+  sync,
+  onAdd,
+}: {
+  lists: SetList[]
+  sync: SyncStatus
+  onAdd: (name: string) => void
+}) {
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
 
@@ -53,7 +69,7 @@ export function Home({ lists, onAdd }: { lists: SetList[]; onAdd: (name: string)
         ))}
       </ul>
 
-      <div className="h-6" />
+      <p className="min-h-6 py-4 text-[15px] leading-[1.5] text-quiet">{SYNC_NOTE[sync]}</p>
       <BottomBar>
         {adding ? (
           <form onSubmit={submit}>
