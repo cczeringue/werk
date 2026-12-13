@@ -9,7 +9,12 @@ import { capability, inClaude, type Db } from './claude'
  */
 export type SyncStatus = 'local' | 'connecting' | 'saved' | 'unreachable'
 
-const body = (list: SetList, order: number) => ({ name: list.name, order, jokes: list.jokes })
+const body = (list: SetList, order: number) => ({
+  name: list.name,
+  order,
+  jokes: list.jokes,
+  ...(list.best ? { best: list.best } : {}),
+})
 
 export function useSync(lists: SetList[], setLists: (lists: SetList[]) => void): SyncStatus {
   const [status, setStatus] = useState<SyncStatus>(inClaude() ? 'connecting' : 'local')
@@ -86,10 +91,21 @@ export function useSync(lists: SetList[], setLists: (lists: SetList[]) => void):
 
           const rows = snap.docs
             .filter((d) => d.exists)
-            .map((d) => ({ id: d.id, ...(d.data() as { name: string; order: number; jokes: Joke[] }) }))
+            .map((d) => ({
+              id: d.id,
+              ...(d.data() as { name: string; order: number; jokes: Joke[]; best?: SetList['best'] }),
+            }))
             .sort((a, b) => a.order - b.order)
           s.remote = new Map(
-            rows.map((r) => [r.id, JSON.stringify({ name: r.name, order: r.order, jokes: r.jokes })]),
+            rows.map((r) => [
+              r.id,
+              JSON.stringify({
+                name: r.name,
+                order: r.order,
+                jokes: r.jokes,
+                ...(r.best ? { best: r.best } : {}),
+              }),
+            ]),
           )
 
           if (rows.length === 0) {
@@ -101,6 +117,7 @@ export function useSync(lists: SetList[], setLists: (lists: SetList[]) => void):
             id: r.id,
             name: String(r.name ?? ''),
             jokes: Array.isArray(r.jokes) ? (JSON.parse(JSON.stringify(r.jokes)) as Joke[]) : [],
+            ...(r.best ? { best: { score: Number(r.best.score), total: Number(r.best.total) } } : {}),
           }))
           const same =
             JSON.stringify(stored.map(body)) === JSON.stringify(latest.current.map(body))

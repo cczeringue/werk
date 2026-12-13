@@ -7,6 +7,7 @@ import { useSync } from './sync'
 import { Home } from './Home'
 import { Detail, ImportSet, JokeEditor } from './Detail'
 import { Rehearse } from './Rehearse'
+import { Game } from './Game'
 
 type Route =
   | { screen: 'home' }
@@ -14,11 +15,13 @@ type Route =
   | { screen: 'joke'; listId: string; jokeId: string }
   | { screen: 'import'; listId: string }
   | { screen: 'rehearse'; listId: string }
+  | { screen: 'game'; listId: string }
 
 function readRoute(): Route {
   const [root, listId, sub, jokeId] = getPath().replace(/^\//, '').split('/')
   if (root !== 'list' || !listId) return { screen: 'home' }
   if (sub === 'rehearse') return { screen: 'rehearse', listId }
+  if (sub === 'game') return { screen: 'game', listId }
   if (sub === 'import') return { screen: 'import', listId }
   if (sub === 'joke' && jokeId) return { screen: 'joke', listId, jokeId }
   return { screen: 'detail', listId }
@@ -64,6 +67,24 @@ export default function App() {
         list={list}
         onBank={(jokeId, ms) =>
           updateJokes((jokes) => jokes.map((j) => (j.id === jokeId ? { ...j, lastRunMs: ms } : j)))
+        }
+      />
+    )
+  }
+
+  if (route.screen === 'game') {
+    return (
+      <Game
+        key={listId}
+        list={list}
+        onBest={(score, total) =>
+          setLists((prev) =>
+            prev.map((l) =>
+              l.id === listId && (!l.best || score / total > l.best.score / l.best.total)
+                ? { ...l, best: { score, total } }
+                : l,
+            ),
+          )
         }
       />
     )

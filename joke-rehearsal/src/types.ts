@@ -15,4 +15,6 @@ export type SetList = {
   id: string
   name: string
   jokes: Joke[]
+  /** Best memory game result for this list. */
+  best?: { score: number; total: number }
 }

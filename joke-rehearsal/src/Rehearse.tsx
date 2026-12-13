@@ -317,6 +317,15 @@ function Run({ list, onBank, onRestart }: Props & { onRestart: () => void }) {
             <button
               onClick={() => {
                 setSheet(null)
+                leave(`/list/${list.id}/game`)
+              }}
+              className={plainButton}
+            >
+              Memory game
+            </button>
+            <button
+              onClick={() => {
+                setSheet(null)
                 leave(`/list/${list.id}`)
               }}
               className={plainButton}

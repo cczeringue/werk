@@ -232,13 +232,22 @@ export function Detail({
       </div>
 
       <BottomBar>
-        <button
-          disabled={list.jokes.length === 0}
-          onClick={() => go(`/list/${list.id}/rehearse`)}
-          className={primaryButton}
-        >
-          Rehearse
-        </button>
+        <div className="flex gap-3">
+          <button
+            disabled={list.jokes.length === 0}
+            onClick={() => go(`/list/${list.id}/game`)}
+            className={plainButton}
+          >
+            Memory game
+          </button>
+          <button
+            disabled={list.jokes.length === 0}
+            onClick={() => go(`/list/${list.id}/rehearse`)}
+            className={primaryButton}
+          >
+            Rehearse
+          </button>
+        </div>
       </BottomBar>
 
       {sheet === 'menu' && (
