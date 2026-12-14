@@ -325,15 +325,17 @@ export function Detail({
 /* ---------- Joke editor ---------- */
 
 export function JokeEditor({
-  list,
   joke,
+  backLabel,
   onSave,
   onDelete,
+  onClose,
 }: {
-  list: SetList
   joke: Joke | null
+  backLabel: string
   onSave: (joke: Joke) => void
   onDelete: () => void
+  onClose: () => void
 }) {
   const initialTitle = joke?.title ?? ''
   const initialText = joke ? beatsToText(joke.beats) : ''
@@ -350,7 +352,6 @@ export function JokeEditor({
     el.style.height = `${Math.max(el.scrollHeight + 2, 220)}px`
   }, [text])
 
-  const back = `/list/${list.id}`
   const dirty = title !== initialTitle || text !== initialText
 
   const save = () => {
@@ -362,14 +363,14 @@ export function JokeEditor({
       beats: textToBeats(text),
       lastRunMs: joke?.lastRunMs ?? null,
     })
-    go(back)
+    onClose()
   }
 
   return (
     <Screen>
       <TopBar
-        onBack={() => (dirty ? setSheet('discard') : go(back))}
-        backLabel="Back to set list"
+        onBack={() => (dirty ? setSheet('discard') : onClose())}
+        backLabel={backLabel}
       />
       <h1 className="pb-5 text-[28px] leading-tight font-semibold">{joke ? 'Edit bit' : 'New bit'}</h1>
 
@@ -421,7 +422,7 @@ export function JokeEditor({
             <button disabled={!title.trim()} onClick={save} className={primaryButton}>
               Save bit
             </button>
-            <button onClick={() => go(back)} className={plainButton}>
+            <button onClick={() => onClose()} className={plainButton}>
               Discard changes
             </button>
             <button onClick={() => setSheet(null)} className={plainButton}>
@@ -438,7 +439,7 @@ export function JokeEditor({
             <button
               onClick={() => {
                 onDelete()
-                go(back)
+                onClose()
               }}
               className={primaryButton}
             >

@@ -113,6 +113,20 @@ export function CheckIcon() {
   )
 }
 
+export function PencilIcon() {
+  return (
+    <Svg>
+      <path
+        d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  )
+}
+
 export function KebabIcon() {
   return (
     <Svg>

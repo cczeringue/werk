@@ -68,6 +68,10 @@ export default function App() {
         onBank={(jokeId, ms) =>
           updateJokes((jokes) => jokes.map((j) => (j.id === jokeId ? { ...j, lastRunMs: ms } : j)))
         }
+        onSaveJoke={(saved) =>
+          updateJokes((jokes) => jokes.map((j) => (j.id === saved.id ? saved : j)))
+        }
+        onDeleteJoke={(jokeId) => updateJokes((jokes) => jokes.filter((j) => j.id !== jokeId))}
       />
     )
   }
@@ -99,8 +103,9 @@ export default function App() {
     return (
       <JokeEditor
         key={route.jokeId}
-        list={list}
         joke={joke}
+        backLabel="Back to set list"
+        onClose={() => go(`/list/${listId}`)}
         onSave={(saved) =>
           updateJokes((jokes) =>
             jokes.some((j) => j.id === saved.id)

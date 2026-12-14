@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import type { SetList } from './types'
+import type { Joke, SetList } from './types'
+import { JokeEditor } from './Detail'
 import { ExportSheet } from './ExportSheet'
 import {
   Beats,
   CheckIcon,
   ChevronIcon,
   KebabIcon,
+  PencilIcon,
   PauseIcon,
   PlayIcon,
   Sheet,
@@ -19,7 +21,12 @@ import {
   primaryButton,
 } from './ui'
 
-type Props = { list: SetList; onBank: (jokeId: string, ms: number) => void }
+type Props = {
+  list: SetList
+  onBank: (jokeId: string, ms: number) => void
+  onSaveJoke: (joke: Joke) => void
+  onDeleteJoke: (jokeId: string) => void
+}
 
 type OpenSheet =
   | null
@@ -33,12 +40,20 @@ export function Rehearse(props: Props) {
   return <Run key={run} {...props} onRestart={() => setRun(run + 1)} />
 }
 
-function Run({ list, onBank, onRestart }: Props & { onRestart: () => void }) {
+function Run({
+  list,
+  onBank,
+  onSaveJoke,
+  onDeleteJoke,
+  onRestart,
+}: Props & { onRestart: () => void }) {
   const jokes = list.jokes
   const [index, setIndex] = useState(0)
   const [running, setRunning] = useState(false)
   const [finished, setFinished] = useState(false)
   const [sheet, setSheet] = useState<OpenSheet>(null)
+  /** Editing the bit on screen, without leaving the run. Remembers whether to restart the clock. */
+  const [editing, setEditing] = useState<{ resume: boolean } | null>(null)
   const [, setTick] = useState(0)
 
   /** Time on each bit this run, by joke id, not counting the stretch still running. */
@@ -147,7 +162,7 @@ function Run({ list, onBank, onRestart }: Props & { onRestart: () => void }) {
   // Arrow keys move between bits, space plays and pauses.
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {})
   keyRef.current = (e) => {
-    if (finished || sheet) return
+    if (finished || sheet || editing) return
     if (e.key === 'ArrowRight') goTo(index + 1)
     else if (e.key === 'ArrowLeft') goTo(index - 1)
     else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) {
@@ -224,6 +239,17 @@ function Run({ list, onBank, onRestart }: Props & { onRestart: () => void }) {
     goTo(dx < 0 ? index + 1 : index - 1)
   }
 
+  const openEditor = () => {
+    const resume = running
+    pause()
+    setSheet(null)
+    setEditing({ resume })
+  }
+  const closeEditor = () => {
+    if (editing?.resume) play()
+    setEditing(null)
+  }
+
   const bankedCount = Object.keys(banked.current).length
 
   return (
@@ -232,13 +258,18 @@ function Run({ list, onBank, onRestart }: Props & { onRestart: () => void }) {
         onBack={() => leave('/')}
         backLabel="Back to set lists"
         right={
-          <button
-            aria-label="More options"
-            onClick={() => setSheet({ kind: 'menu' })}
-            className={iconButton}
-          >
-            <KebabIcon />
-          </button>
+          <span className="flex">
+            <button aria-label="Edit this bit" onClick={openEditor} className={iconButton}>
+              <PencilIcon />
+            </button>
+            <button
+              aria-label="More options"
+              onClick={() => setSheet({ kind: 'menu' })}
+              className={iconButton}
+            >
+              <KebabIcon />
+            </button>
+          </span>
         }
       >
         <p
@@ -311,6 +342,9 @@ function Run({ list, onBank, onRestart }: Props & { onRestart: () => void }) {
       {sheet?.kind === 'menu' && (
         <Sheet title={list.name} onClose={() => setSheet(null)}>
           <SheetActions>
+            <button onClick={openEditor} className={plainButton}>
+              Edit this bit
+            </button>
             <button onClick={() => setSheet({ kind: 'export' })} className={plainButton}>
               Export set
             </button>
@@ -337,6 +371,19 @@ function Run({ list, onBank, onRestart }: Props & { onRestart: () => void }) {
             </button>
           </SheetActions>
         </Sheet>
+      )}
+
+      {editing && (
+        <div className="fixed inset-0 z-20 overflow-y-auto bg-paper">
+          <JokeEditor
+            key={joke.id}
+            joke={joke}
+            backLabel="Back to the set"
+            onSave={onSaveJoke}
+            onDelete={() => onDeleteJoke(joke.id)}
+            onClose={closeEditor}
+          />
+        </div>
       )}
 
       {sheet?.kind === 'export' && <ExportSheet list={list} onClose={() => setSheet(null)} />}
