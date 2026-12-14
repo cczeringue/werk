@@ -72,6 +72,13 @@ export default function App() {
           updateJokes((jokes) => jokes.map((j) => (j.id === saved.id ? saved : j)))
         }
         onDeleteJoke={(jokeId) => updateJokes((jokes) => jokes.filter((j) => j.id !== jokeId))}
+        onAddJoke={(added, afterIndex) =>
+          updateJokes((jokes) => [
+            ...jokes.slice(0, afterIndex + 1),
+            added,
+            ...jokes.slice(afterIndex + 1),
+          ])
+        }
       />
     )
   }

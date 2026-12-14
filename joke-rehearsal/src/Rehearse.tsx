@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Joke, SetList } from './types'
 import { JokeEditor } from './Detail'
 import { ExportSheet } from './ExportSheet'
@@ -7,7 +7,6 @@ import {
   CheckIcon,
   ChevronIcon,
   KebabIcon,
-  PencilIcon,
   PauseIcon,
   PlayIcon,
   Sheet,
@@ -26,6 +25,8 @@ type Props = {
   onBank: (jokeId: string, ms: number) => void
   onSaveJoke: (joke: Joke) => void
   onDeleteJoke: (jokeId: string) => void
+  /** Adds a new bit right after the one at this position. */
+  onAddJoke: (joke: Joke, afterIndex: number) => void
 }
 
 type OpenSheet =
@@ -45,6 +46,7 @@ function Run({
   onBank,
   onSaveJoke,
   onDeleteJoke,
+  onAddJoke,
   onRestart,
 }: Props & { onRestart: () => void }) {
   const jokes = list.jokes
@@ -53,7 +55,9 @@ function Run({
   const [finished, setFinished] = useState(false)
   const [sheet, setSheet] = useState<OpenSheet>(null)
   /** Editing the bit on screen, without leaving the run. Remembers whether to restart the clock. */
-  const [editing, setEditing] = useState<{ resume: boolean } | null>(null)
+  const [editing, setEditing] = useState<{ resume: boolean; adding: boolean } | null>(null)
+  /** A bit to slide to once the carousel has drawn it (a newly added one). */
+  const slideTo = useRef<number | null>(null)
   const [, setTick] = useState(0)
 
   /** Time on each bit this run, by joke id, not counting the stretch still running. */
@@ -159,6 +163,14 @@ function Run({
     }
   }, [])
 
+  // Show a newly added bit as soon as it exists.
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (slideTo.current === null || !el || editing) return
+    el.scrollTo({ left: slideTo.current * el.clientWidth })
+    slideTo.current = null
+  }, [jokes.length, editing])
+
   // Arrow keys move between bits, space plays and pauses.
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {})
   keyRef.current = (e) => {
@@ -239,11 +251,11 @@ function Run({
     goTo(dx < 0 ? index + 1 : index - 1)
   }
 
-  const openEditor = () => {
+  const openEditor = (adding: boolean) => {
     const resume = running
     pause()
     setSheet(null)
-    setEditing({ resume })
+    setEditing({ resume, adding })
   }
   const closeEditor = () => {
     if (editing?.resume) play()
@@ -258,18 +270,13 @@ function Run({
         onBack={() => leave('/')}
         backLabel="Back to set lists"
         right={
-          <span className="flex">
-            <button aria-label="Edit this bit" onClick={openEditor} className={iconButton}>
-              <PencilIcon />
-            </button>
-            <button
-              aria-label="More options"
-              onClick={() => setSheet({ kind: 'menu' })}
-              className={iconButton}
-            >
-              <KebabIcon />
-            </button>
-          </span>
+          <button
+            aria-label="More options"
+            onClick={() => setSheet({ kind: 'menu' })}
+            className={iconButton}
+          >
+            <KebabIcon />
+          </button>
         }
       >
         <p
@@ -342,8 +349,11 @@ function Run({
       {sheet?.kind === 'menu' && (
         <Sheet title={list.name} onClose={() => setSheet(null)}>
           <SheetActions>
-            <button onClick={openEditor} className={plainButton}>
+            <button onClick={() => openEditor(false)} className={plainButton}>
               Edit this bit
+            </button>
+            <button onClick={() => openEditor(true)} className={plainButton}>
+              Add a bit after this one
             </button>
             <button onClick={() => setSheet({ kind: 'export' })} className={plainButton}>
               Export set
@@ -376,10 +386,14 @@ function Run({
       {editing && (
         <div className="fixed inset-0 z-20 overflow-y-auto bg-paper">
           <JokeEditor
-            key={joke.id}
-            joke={joke}
+            key={editing.adding ? 'new' : joke.id}
+            joke={editing.adding ? null : joke}
             backLabel="Back to the set"
-            onSave={onSaveJoke}
+            onSave={(saved) => {
+              if (!editing.adding) return onSaveJoke(saved)
+              onAddJoke(saved, index)
+              slideTo.current = index + 1
+            }}
             onDelete={() => onDeleteJoke(joke.id)}
             onClose={closeEditor}
           />
